@@ -73,8 +73,13 @@
    all 22 tunes.
    On the badge (18b3c47): ten quicksaves and quickloads with the free memory the
    same to the byte, two levels with random keys, the cutscene, a clean quit.
-   In AppFS and in /sd/apps/com.annejan.pop. Release build: 933,200 bytes, 15
-   pages, not yet run on the badge.
+6. (2026-12-24, v0.1.0) Public repository, tag, release by CI. The CI binary
+   (933,200 bytes, 15 pages, crc32 0x42a3e21a) is in AppFS and in
+   /sd/apps/com.annejan.pop, with metadata.json and LICENSE. On the badge: intro
+   music 13 to 18 dB above the room, level 1 with the right picture. Keys were
+   set over JTAG, and JTAG also sent it back to the launcher: the power button
+   is not tested in the release build. Left before the pull request to the app
+   repository: the human plays this binary.
 
 Rule from the human (2026-12-24): an app that has a copy in /sd/apps may be
 removed from AppFS. Compare the two first (appfs_verify), and tell its session.
@@ -121,3 +126,9 @@ removed from AppFS. Compare the two first (appfs_verify), and tell its session.
   Call fflush() and ferror() first. Source: components/sdlpop/CMakeLists.txt,
   pop_patch(seg000). Badge: no (disassembly and a full disk on the host).
   Belongs: storage-memory.md.
+- A release build has no log and no autorun, but JTAG still works: p4jtag.sh with
+  `halt`, `read_memory` on the ELF's symbols, `write_memory` on the game's own key
+  variable to press a key, `dump_image` of the game's surface for a picture (192
+  KB in 6 s), `resume`, `shutdown`; badge_recover ends the run. The local release
+  ELF fits the CI binary of the same code. Badge: yes (v0.1.0). Belongs: tanmatsu
+  skill, unattended.md; release.md, "Run the release build on the badge".

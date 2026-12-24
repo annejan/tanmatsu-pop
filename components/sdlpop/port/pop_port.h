@@ -65,8 +65,10 @@ void pop_pad_stop(void);
 
 // ---- port/pop_autorun.c, debug builds ----
 
-/// Read the test script from the card, and give its next steps to the game.
-void pop_autorun_load(void);
+/// Read the test script from the card: is there one? Then give its next steps
+/// to the game.
+bool pop_autorun_load(void);
+bool pop_autorun_ran(void);
 void pop_autorun_poll(void);
 
 /// Words for the engine's command line, from the script's first line. Returns

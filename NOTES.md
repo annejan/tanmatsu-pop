@@ -44,9 +44,26 @@
 
 1. (2026-12-24, not on the badge yet) First build that links: 1,088,784 bytes,
    17 pages of AppFS. The data is on the card, in `/sd/pop/data`.
+2. (2026-12-24) After a review by four readers: 18 confirmed findings fixed
+   (stall detector started, gamepad no longer turns the arrow keys off, dates of
+   SDLPoP.ini, quicksave through a second file, engine messages in the log, key
+   repeat in the menu, torch shadows without light.png). 1,090,864 bytes. The
+   same code played levels on the host under ASAN without an error.
 
 ## Lessons for the skill
 
+- Hot-plugged gamepad and SDLPoP: do not send SDL_CONTROLLERDEVICEADDED, or the
+  arrow keys die (seg009.c sets is_joyst_mode, keeps is_keyboard_mode). Source:
+  components/sdlpop/port/pop_pad.c. Badge: no. Belongs: input.md.
+- `tpk_crashlog_progress()` does nothing until `tpk_crashlog_watch()` is called;
+  the build does not warn. Source: port/pop_tanmatsu.c. Badge: no. Belongs:
+  diagnostics.md.
+- tpk_profiler samples every tick: at 1000 Hz it keeps 6 s, not a minute, and
+  tools/profile_report.py counts it as 60 s. Source: port-kit cfabc18
+  tpk_profiler.c. Badge: no. Belongs: diagnostics.md.
+- The whole port layer runs on the host in 32 bits with small stubs of the kit and
+  FreeRTOS: scripts of key presses, ASAN, pictures. It found more than reading.
+  Badge: no. Belongs: diagnostics.md, "Test on the host first".
 - SDLPoP takes its path for saved games from an unset buffer when neither
   `SDLPOP_SAVE_PATH` nor `HOME` is set. Source: SDLPoP seg000.c:2476-2485
   (aa2a17b). Badge: no. Belongs: scaffold/patching.md.

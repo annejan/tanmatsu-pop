@@ -11,6 +11,7 @@
 #pragma once
 
 #include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,3 +34,10 @@ DIR*  pop_opendir(const char* path);
 #define remove(path)       pop_remove(path)
 #define chdir(path)        pop_chdir(path)
 #define opendir(path)      pop_opendir(path)
+
+// The engine's messages go to the log on the card.
+int tpk_sdlog_printf(const char* format, ...) __attribute__((format(printf, 1, 2)));
+
+#define printf(...)     tpk_sdlog_printf(__VA_ARGS__)
+#define perror(s)       tpk_sdlog_printf("%s: %s\n", (s), strerror(errno))
+#define fprintf(f, ...) ((f) == stderr ? tpk_sdlog_printf(__VA_ARGS__) : fprintf((f), __VA_ARGS__))

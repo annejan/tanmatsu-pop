@@ -12,9 +12,11 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "esp_attr.h"
 #include "pop_port.h"
 #include "tpk_crashlog.h"
 
@@ -73,10 +75,11 @@ static const char* on_card(const char* path, char out[PATH_SIZE])
 // remember for each such folder whether it is. Only the game's task asks.
 static bool folder_missing(const char* full)
 {
-    static struct {
-        char path[72];
+    // Twice for each .DAT name, and twice more with a mod. In PSRAM.
+    static EXT_RAM_BSS_ATTR struct {
+        char path[112];
         bool there;
-    } known[48];
+    } known[96];
     static size_t count;
 
     const char* name = strrchr(full, '/');
@@ -123,10 +126,14 @@ int pop_stat(const char* path, struct stat* st)
         memset(st, 0, sizeof(*st));
         return -1;
     }
+    // FAT in ESP-IDF fills st_mtime only; replay.c sorts on st_ctime.
+    st->st_ctime = st->st_mtime;
     // The engine drops SDLPoP.cfg (the game's menu) when SDLPoP.ini is newer.
-    // A file written while the badge's clock was not set has a date long ago:
-    // it was still written on the badge, after the .ini came from a PC.
-    if (st->st_mtime < CLOCK_IS_SET) {
+    // A .cfg written while the badge's clock was not set has a date long ago:
+    // it was still written after the .ini came from a PC. The .ini keeps its
+    // own date, however old.
+    const size_t n = strlen(p);
+    if (st->st_mtime < CLOCK_IS_SET && n > 4 && strcasecmp(p + n - 4, ".cfg") == 0) {
         st->st_mtime = INT32_MAX;
     }
     return 0;

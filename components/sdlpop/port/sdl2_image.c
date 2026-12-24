@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "pop_files.h"
 
@@ -217,11 +218,32 @@ SDL_Surface* IMG_Load_RW(SDL_RWops* src, int freesrc)
     return s;
 }
 
+// light.png is SDLPoP's own file, for Settings > Visuals > "Torch shadows": a
+// white disc on black. The DOS game does not have it, so draw it.
+#define LIGHT_SIZE 100
+
+static SDL_Surface* draw_light(void)
+{
+    SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, LIGHT_SIZE, LIGHT_SIZE, 32, SDL_PIXELFORMAT_ARGB8888);
+    if (s != NULL) {
+        for (int y = 0; y < LIGHT_SIZE; y++) {
+            Uint32* line = (Uint32*)((Uint8*)s->pixels + y * s->pitch);
+            for (int x = 0; x < LIGHT_SIZE; x++) {
+                const int dx = 2 * x - (LIGHT_SIZE - 1), dy = 2 * y - (LIGHT_SIZE - 1);
+                line[x]      = dx * dx + dy * dy <= (LIGHT_SIZE - 1) * LIGHT_SIZE ? 0xFFFFFFFF : 0xFF000000;
+            }
+        }
+    }
+    return s;
+}
+
 SDL_Surface* IMG_Load(const char* file)
 {
     SDL_RWops* src = SDL_RWFromFile(file, "rb");
     if (src == NULL) {
-        return NULL;  // SDL_RWFromFile has set the error
+        const char* name = strrchr(file, '/');
+        // Else NULL: SDL_RWFromFile has set the error.
+        return name != NULL && strcmp(name, "/light.png") == 0 ? draw_light() : NULL;
     }
     SDL_Surface* s = IMG_Load_RW(src, 1);
     if (s == NULL) {
@@ -237,6 +259,14 @@ static void write_part(void* context, void* data, int size)
 
 int IMG_SavePNG(SDL_Surface* surface, const char* file)
 {
+    // The RGB24 copy, stb_image_write's copy of it, and 4 MB for its tables
+    // and output: it aborts when those do not fit. The map of a large level
+    // (Shift + F12 with cheats) can need more than the badge has.
+    const size_t copy = (size_t)surface->w * (size_t)surface->h * 3;
+    if (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) < 2 * copy + 4 * 1024 * 1024 ||
+        heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < copy + 64 * 1024) {
+        return SDL_SetError("Not enough memory for %s", file);
+    }
     SDL_Surface* rgb = SDL_ConvertSurfaceFormat(surface, SDL_PIXELFORMAT_RGB24, 0);
     if (rgb == NULL) {
         return -1;
@@ -247,6 +277,8 @@ int IMG_SavePNG(SDL_Surface* surface, const char* file)
         const int written = stbi_write_png_to_func(write_part, f, rgb->w, rgb->h, 3, rgb->pixels, rgb->pitch);
         if (fclose(f) == 0 && written) {
             result = 0;
+        } else {
+            pop_remove(file);
         }
     }
     SDL_FreeSurface(rgb);

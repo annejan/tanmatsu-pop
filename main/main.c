@@ -179,7 +179,9 @@ void app_main(void) {
 
     // FAT does not tell upper case from lower case: one name finds both. The
     // engine finds the files next to its settings too, not only in data/.
-    static const char* const needed[] = {"PRINCE", "KID", "LEVELS", "VDUNGEON", "VPALACE", "FAT", "GUARD"};
+    // All of these stop the game when it needs them, some only levels later.
+    static const char* const needed[] = {"PRINCE", "KID",  "LEVELS", "VDUNGEON", "VPALACE", "FAT",
+                                         "GUARD",  "SKEL", "SHADOW", "VIZIER",   "PV",      "TITLE"};
     for (size_t i = 0; i < sizeof(needed) / sizeof(needed[0]); i++) {
         char in_data[48], beside[48], unpacked[48];
         snprintf(in_data, sizeof(in_data), POP_GAME_DIR "/data/%s.DAT", needed[i]);

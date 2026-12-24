@@ -60,6 +60,20 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     pop_patch(options
         "\tuse_correct_aspect_ratio = 0@SEMI@"
         "\tuse_correct_aspect_ratio = 1@SEMI@"
+        # A line that starts with "=" was read for ever.
+        "\t\t\treport(section, name, value)@SEMI@\n\t\t}"
+        "\t\t\treport(section, name, value)@SEMI@\n\t\t} else if ((cnt = fgetc(f)) == '=') {
+\t\t\tfscanf(f, \"%*[^\\n]\")@SEMI@\n\t\t} else if (cnt != EOF) {\n\t\t\tungetc(cnt, f)@SEMI@\n\t\t}"
+    )
+    # FAT refuses some characters in a name, and a replay that could not be
+    # written was reported as saved.
+    pop_patch(replay
+        "\tchar full_filename[POP_MAX_PATH] = \"\"@SEMI@\n"
+        "\tfor (char* c = input_filename@SEMI@ *c != 0@SEMI@ ++c) if (strchr(\"/\\\\:*?<>|\\\"\", *c)) *c = '_'@SEMI@
+\tchar full_filename[POP_MAX_PATH] = \"\"@SEMI@\n"
+        "\t\tfclose(replay_fp)@SEMI@\n\t\treplay_fp = NULL@SEMI@\n\t}\n\n\treturn 1@SEMI@"
+        "\t\tint ok = !ferror(replay_fp)@SEMI@\n\t\tif (fclose(replay_fp) != 0) ok = 0@SEMI@
+\t\treplay_fp = NULL@SEMI@\n\t\treturn ok@SEMI@\n\t}\n\n\treturn 0@SEMI@"
     )
     # The menu's texts as pointers to flash: 320 bytes a setting less of
     # internal RAM, 52 KB in all.
@@ -67,16 +81,40 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
         "\tchar text[64]@SEMI@\n\tchar explanation[256]@SEMI@"
         "\tconst char* text@SEMI@\n\tconst char* explanation@SEMI@"
     )
-    # Music and an effect together can pass 16 bits.
+    # Music and an effect together can pass 16 bits. The flag that starts a tune
+    # is set under the audio lock: the compiler moved it before the tune's own
+    # state, which the audio task on the other core then reads.
     pop_patch(midi
         "\t\t\t\t\t((short*)stream)[sample] += temp_buffer[sample]@SEMI@"
         "\t\t\t\t\tint sum = ((short*)stream)[sample] + temp_buffer[sample]@SEMI@
 \t\t\t\t\t((short*)stream)[sample] = sum > 32767 ? 32767 : sum < -32768 ? -32768 : sum@SEMI@"
+        "\tmidi_playing = 1@SEMI@"
+        "\tSDL_LockAudio()@SEMI@\n\tmidi_playing = 1@SEMI@\n\tSDL_UnlockAudio()@SEMI@"
     )
     # A new game over a running one leaked the pictures behind the figures.
+    # The quicksave goes to a second file first, and is read once in full before
+    # it changes the game: one bad write cost the old save and mixed two levels.
     pop_patch(seg000
         "\tis_ending_sequence = false@SEMI@ // added\n\tpeels_count = 0@SEMI@"
         "\tis_ending_sequence = false@SEMI@ // added\n\tfree_peels()@SEMI@"
+
+        "\tquick_fp = fopen(path, \"wb\")@SEMI@\n\tif (quick_fp != NULL) {\n\t\tprocess_save((void*) quick_version, COUNT(quick_version))@SEMI@\n\t\tok = quick_process(process_save)@SEMI@\n\t\tfclose(quick_fp)@SEMI@\n\t\tquick_fp = NULL@SEMI@"
+        "\tchar new_path[POP_MAX_PATH + 8]@SEMI@\n\tsnprintf(new_path, sizeof(new_path), \"%s.new\", path)@SEMI@\n\tquick_fp = fopen(new_path, \"wb\")@SEMI@
+\tif (quick_fp != NULL) {\n\t\tok = process_save((void*) quick_version, COUNT(quick_version)) && quick_process(process_save)@SEMI@
+\t\tif (fclose(quick_fp) != 0) ok = 0@SEMI@\n\t\tquick_fp = NULL@SEMI@
+\t\tif (ok) {\n\t\t\tremove(path)@SEMI@\n\t\t\tok = rename(new_path, path) == 0@SEMI@\n\t\t} else {\n\t\t\tremove(new_path)@SEMI@\n\t\t}"
+
+        "int quick_load(void) {"
+        "static int process_check(void* data, size_t data_size) {\n\tstatic byte skipped[sizeof(level_type)]@SEMI@
+\treturn data_size <= sizeof(skipped) && fread(skipped, data_size, 1, quick_fp) == 1@SEMI@\n}\n\nint quick_load(void) {"
+
+        "\tquick_fp = fopen(path, \"rb\")@SEMI@"
+        "\tquick_fp = fopen(path, \"rb\")@SEMI@
+\tif (quick_fp == NULL) {\n\t\tchar new_path[POP_MAX_PATH + 8]@SEMI@\n\t\tsnprintf(new_path, sizeof(new_path), \"%s.new\", path)@SEMI@\n\t\tquick_fp = fopen(new_path, \"rb\")@SEMI@\n\t}"
+
+        "\t\tprocess_load(quick_control, COUNT(quick_control))@SEMI@\n\t\tif (strcmp(quick_control, quick_version) != 0) {"
+        "\t\tif (!process_load(quick_control, COUNT(quick_control)) || strcmp(quick_control, quick_version) != 0
+\t\t\t\t|| !quick_process(process_check) || fseek(quick_fp, COUNT(quick_control), SEEK_SET) != 0) {"
     )
     # Sounds: allocate what they need, not three times as much (6 MB in place
     # of 2), and free them. Fast forward keeps the sound at its own speed: ten
@@ -88,6 +126,9 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
         "malloc(expanded_length)"
         "\t\tfree(buffer->ogg.file_contents)@SEMI@\n\t}"
         "\t\tfree(buffer->ogg.file_contents)@SEMI@\n\t}\n\tif (buffer->type == sound_digi_converted) free(buffer->converted.samples)@SEMI@"
+        # Close the folder also when it has no such file.
+        "\t\treturn data@SEMI@\n\t} else {\n\t\tfree(data)@SEMI@"
+        "\t\treturn data@SEMI@\n\t} else {\n\t\tif (data->dp != NULL) closedir(data->dp)@SEMI@\n\t\tfree(data)@SEMI@"
         "\tif (audio_speed > 1) {\n\t\tlen = len_orig * audio_speed@SEMI@"
         "\tif (false) {\n\t\tlen = len_orig * audio_speed@SEMI@"
         "\tif (audio_speed > 1) {\n\n"

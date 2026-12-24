@@ -56,15 +56,16 @@ __attribute__((noreturn)) void __wrap_exit(int status);
 static void game_task(void* arg)
 {
     (void)arg;
-#ifndef POP_RELEASE
-    tpk_profiler_start(xTaskGetCurrentTaskHandle(), 0);
-#endif
     // The engine takes its folder from argv[0]: the data, the settings and the
     // saved games are there.
     static const char* argv[10] = {POP_GAME_DIR "/prince"};
     int                argc     = 1;
 #ifndef POP_RELEASE
-    pop_autorun_load();
+    if (pop_autorun_load()) {
+        // Only for a measured run. It takes a sample every tick, here 1 ms, so
+        // it keeps the last 6 s and costs some of this core.
+        tpk_profiler_start(xTaskGetCurrentTaskHandle(), 0);
+    }
     argc += pop_autorun_args(argv + 1, 8);
 #endif
     // Without these the engine makes its path for saved games from a buffer it
@@ -141,14 +142,36 @@ void pop_tanmatsu_start(pop_fatal_fn fatal)
 #endif
     heap_caps_register_failed_alloc_callback(alloc_failed);
 
+    // Neither a picture, a look for events nor a file call for 30 s: record
+    // where each task waits, and restart. Both start before the game's task,
+    // which takes this core at once: the power button must also work while the
+    // game reads its settings.
+    tpk_crashlog_watch();
+    pop_events_start();
+
     if (xTaskCreatePinnedToCoreWithCaps(game_task, "pop-game", GAME_STACK_SIZE, NULL, 5, &game_handle, 0,
                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+        tpk_crashlog_pause(true);  // the message waits for a key
+        pop_events_stop();         // and reads the BSP's queue itself
         fatal("Not enough memory to start the game.");
         return;
     }
 #ifndef POP_RELEASE
     xTaskCreatePinnedToCore(heartbeat_task, "pop-heartbeat", 4096, NULL, 2, NULL, 1);
 #endif
+}
+
+// The way out writes to the card. If that hangs, the badge still restarts.
+#define QUIT_TIMEOUT_MS 10000
+
+static void last_resort_task(void* arg)
+{
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(QUIT_TIMEOUT_MS));
+    bsp_device_restart_to_launcher();
+    for (;;) {
+        vTaskDelay(portMAX_DELAY);
+    }
 }
 
 void pop_tanmatsu_quit(void)
@@ -160,10 +183,13 @@ void pop_tanmatsu_quit(void)
             vTaskDelay(portMAX_DELAY);
         }
     }
+    xTaskCreatePinnedToCore(last_resort_task, "pop-restart", 3072, NULL, configMAX_PRIORITIES - 2, NULL, 1);
     tpk_crashlog_pause(true);
     ESP_LOGI(TAG, "Quitting to the launcher");
 #ifndef POP_RELEASE
-    tpk_profiler_stop(POP_GAME_DIR "/profile.bin");
+    if (pop_autorun_ran()) {
+        tpk_profiler_stop(POP_GAME_DIR "/profile.bin");
+    }
 #endif
     pop_audio_stop();
     pop_video_stop(500);

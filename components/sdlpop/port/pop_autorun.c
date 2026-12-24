@@ -18,8 +18,9 @@
 
 #ifdef POP_RELEASE
 
-void pop_autorun_load(void)
+bool pop_autorun_load(void)
 {
+    return false;
 }
 
 void pop_autorun_poll(void)
@@ -49,11 +50,16 @@ static char*   next_line;  // NULL: no script runs
 static int64_t wait_until_us;
 static int     key_to_release;
 
-void pop_autorun_load(void)
+bool pop_autorun_ran(void)
+{
+    return script != NULL;
+}
+
+bool pop_autorun_load(void)
 {
     FILE* f = fopen(SCRIPT, "r");
     if (f == NULL) {
-        return;
+        return false;
     }
     script = calloc(1, SCRIPT_SIZE);
     if (script != NULL) {
@@ -64,6 +70,7 @@ void pop_autorun_load(void)
     rename(SCRIPT, SCRIPT_DONE);
     next_line = script;
     ESP_LOGI(TAG, "Running %s", SCRIPT);
+    return script != NULL;
 }
 
 static int key_by_name(const char* name)

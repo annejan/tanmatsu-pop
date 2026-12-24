@@ -24,6 +24,7 @@
 #include "tpk_audio.h"
 #include "bsp/input.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -100,6 +101,22 @@ static const scancode_map_t scancode_map[] = {
     {BSP_INPUT_SCANCODE_ESCAPED_RALT, SDL_SCANCODE_RALT},
     {BSP_INPUT_SCANCODE_ESCAPED_LEFTMETA, SDL_SCANCODE_LGUI},
     {BSP_INPUT_SCANCODE_SPACE, SDL_SCANCODE_SPACE},
+    // Only on a USB keyboard.
+    {BSP_INPUT_SCANCODE_F7, SDL_SCANCODE_F7},
+    {BSP_INPUT_SCANCODE_F8, SDL_SCANCODE_F8},
+    {BSP_INPUT_SCANCODE_F9, SDL_SCANCODE_F9},
+    {BSP_INPUT_SCANCODE_F10, SDL_SCANCODE_F10},
+    {BSP_INPUT_SCANCODE_F11, SDL_SCANCODE_F11},
+    {BSP_INPUT_SCANCODE_F12, SDL_SCANCODE_F12},
+    {BSP_INPUT_SCANCODE_ESCAPED_GREY_HOME, SDL_SCANCODE_HOME},
+    {BSP_INPUT_SCANCODE_ESCAPED_GREY_END, SDL_SCANCODE_END},
+    {BSP_INPUT_SCANCODE_ESCAPED_GREY_PGUP, SDL_SCANCODE_PAGEUP},
+    {BSP_INPUT_SCANCODE_ESCAPED_GREY_PGDN, SDL_SCANCODE_PAGEDOWN},
+    {BSP_INPUT_SCANCODE_ESCAPED_GREY_DEL, SDL_SCANCODE_DELETE},
+    {BSP_INPUT_SCANCODE_ESCAPED_RCTRL, SDL_SCANCODE_RCTRL},
+    {BSP_INPUT_SCANCODE_KPMINUS, SDL_SCANCODE_KP_MINUS},
+    {BSP_INPUT_SCANCODE_KPPLUS, SDL_SCANCODE_KP_PLUS},
+    {BSP_INPUT_SCANCODE_ESCAPED_KPENTER, SDL_SCANCODE_KP_ENTER},
 };
 
 static SDL_Scancode to_scancode(uint32_t pc)
@@ -275,9 +292,89 @@ static SDL_Keymod mod_of(SDL_Scancode sc)
     }
 }
 
+// Typed characters, for the name in the hall of fame and for + and - in the
+// game. Made from the key, as on a US keyboard, and not from the BSP's own
+// character events: those come after the key, so the game could see a letter's
+// key without the letter, and a USB keyboard sends none.
+static char typed_char(SDL_Keycode key)
+{
+    static const char plain[]   = "1234567890-=[]\\;',./`";
+    static const char shifted[] = "!@#$%^&*()_+{}|:\"<>?~";
+    if (key < ' ' || key >= 0x7F || (mod_state & (KMOD_CTRL | KMOD_ALT))) {
+        return '\0';
+    }
+    if (!(mod_state & KMOD_SHIFT)) {
+        return (char)key;
+    }
+    if (key >= 'a' && key <= 'z') {
+        return (char)(key - 32);
+    }
+    const char* p = strchr(plain, (int)key);
+    return p != NULL ? shifted[p - plain] : (char)key;
+}
+
+static void push_text(char c)
+{
+    SDL_Event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type           = SDL_TEXTINPUT;
+    ev.text.timestamp = SDL_GetTicks();
+    ev.text.windowID  = 1;
+    ev.text.text[0]   = c;
+    push(&ev);
+}
+
+// The key that repeats while it is held. Only where the engine wants it: the
+// arrows in the game's menu, Backspace in a name. In play a repeat would count
+// as a new key press, and skip a cutscene.
+#define REPEAT_DELAY_US 400000
+#define REPEAT_US       50000
+
+extern signed char  is_menu_shown;  // the engine's, menu.c
+static bool         typing;         // between SDL_StartTextInput() and SDL_StopTextInput()
+static SDL_Scancode repeat_key;
+static int64_t      repeat_due_us;
+
+static bool may_repeat(SDL_Scancode sc)
+{
+    switch (sc) {
+        case SDL_SCANCODE_UP:
+        case SDL_SCANCODE_DOWN:
+        case SDL_SCANCODE_LEFT:
+        case SDL_SCANCODE_RIGHT: return is_menu_shown != 0;
+        case SDL_SCANCODE_BACKSPACE:
+        case SDL_SCANCODE_DELETE: return typing;
+        default: return false;
+    }
+}
+
+static bool push_key_event(SDL_Scancode sc, bool pressed, bool repeat)
+{
+    SDL_Event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type                = pressed ? SDL_KEYDOWN : SDL_KEYUP;
+    ev.key.timestamp       = SDL_GetTicks();
+    ev.key.windowID        = 1;
+    ev.key.state           = pressed ? SDL_PRESSED : SDL_RELEASED;
+    ev.key.repeat          = repeat;
+    ev.key.keysym.scancode = sc;
+    ev.key.keysym.sym      = to_keycode(sc);
+    ev.key.keysym.mod      = (Uint16)mod_state;
+    return push(&ev);
+}
+
+static void repeat_held_key(void)
+{
+    const int64_t now = esp_timer_get_time();
+    if (repeat_key != SDL_SCANCODE_UNKNOWN && key_state[repeat_key] && now >= repeat_due_us && room() > 32 &&
+        may_repeat(repeat_key)) {
+        repeat_due_us = now + REPEAT_US;
+        push_key_event(repeat_key, true, true);
+    }
+}
+
 // A key event as real SDL 2 makes it: the modifier state already has the
-// modifier's own change (SDL_keyboard.c). No key repeat: the game repeats
-// by itself, and keeps every event it gets.
+// modifier's own change (SDL_keyboard.c).
 static void push_key(SDL_Scancode sc, bool pressed)
 {
     if (sc == SDL_SCANCODE_UNKNOWN) {
@@ -293,17 +390,18 @@ static void push_key(SDL_Scancode sc, bool pressed)
     if (mod != KMOD_NONE) {
         mod_state = (SDL_Keymod)(pressed ? (mod_state | mod) : (mod_state & ~mod));
     }
-    SDL_Event ev;
-    memset(&ev, 0, sizeof(ev));
-    ev.type                = pressed ? SDL_KEYDOWN : SDL_KEYUP;
-    ev.key.timestamp       = SDL_GetTicks();
-    ev.key.windowID        = 1;
-    ev.key.state           = pressed ? SDL_PRESSED : SDL_RELEASED;
-    ev.key.keysym.scancode = sc;
-    ev.key.keysym.sym      = to_keycode(sc);
-    ev.key.keysym.mod      = (Uint16)mod_state;
-    if (push(&ev)) {
+    if (push_key_event(sc, pressed, false)) {
         key_state[sc] = pressed ? 1 : 0;
+        if (pressed) {
+            repeat_key    = sc;
+            repeat_due_us = esp_timer_get_time() + REPEAT_DELAY_US;
+            const char c  = typed_char(to_keycode(sc));
+            if (c != '\0') {
+                push_text(c);
+            }
+        } else if (sc == repeat_key) {
+            repeat_key = SDL_SCANCODE_UNKNOWN;
+        }
     } else {
         mod_state = old_mods;
     }
@@ -384,32 +482,14 @@ static void handle_scancode(uint32_t code)
     push_key(to_scancode(code), pressed);
 }
 
-// Typed characters, for the name in the hall of fame, and + and - in the
-// game. The badge sends them apart from the scancodes, with Shift applied.
-static bool text_input = true;  // as SDL: on from the start
-
 void SDL_StartTextInput(void)
 {
-    text_input = true;
+    typing = true;
 }
 
 void SDL_StopTextInput(void)
 {
-    text_input = false;
-}
-
-static void handle_text(const bsp_input_event_args_keyboard_t* key)
-{
-    if (!text_input || (unsigned char)key->ascii < 0x20 || (unsigned char)key->ascii == 0x7F) {
-        return;  // control characters arrive as keys
-    }
-    SDL_Event ev;
-    memset(&ev, 0, sizeof(ev));
-    ev.type           = SDL_TEXTINPUT;
-    ev.text.timestamp = SDL_GetTicks();
-    ev.text.windowID  = 1;
-    ev.text.text[0]   = key->ascii;
-    push(&ev);
+    typing = false;
 }
 
 static void handle_navigation(const bsp_input_event_args_navigation_t* nav)
@@ -471,8 +551,7 @@ static void drain_task(void* arg)
         }
         bool wanted = false;
         switch (event.type) {
-            case INPUT_EVENT_TYPE_SCANCODE:
-            case INPUT_EVENT_TYPE_KEYBOARD: wanted = true; break;
+            case INPUT_EVENT_TYPE_SCANCODE: wanted = true; break;
             case INPUT_EVENT_TYPE_ACTION:
                 // Here, not in the game's task: a game that no longer
                 // looks for events can still be left.
@@ -568,7 +647,6 @@ void SDL_PumpEvents(void)
     while (input != NULL && room() > 4 && xQueueReceive(input, &event, 0) == pdTRUE) {
         switch (event.type) {
             case INPUT_EVENT_TYPE_SCANCODE: handle_scancode(event.args_scancode.scancode); break;
-            case INPUT_EVENT_TYPE_KEYBOARD: handle_text(&event.args_keyboard); break;
             case INPUT_EVENT_TYPE_NAVIGATION: handle_navigation(&event.args_navigation); break;
             case INPUT_EVENT_TYPE_ACTION:
                 // Only without the input task: it takes the power button.
@@ -582,6 +660,7 @@ void SDL_PumpEvents(void)
     if (room() > 32) {
         pop_pad_poll();
     }
+    repeat_held_key();
     pop_autorun_poll();
     pop_core_run_timers();
     pop_core_breathe();

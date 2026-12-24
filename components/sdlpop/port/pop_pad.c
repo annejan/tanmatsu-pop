@@ -118,15 +118,19 @@ void pop_pad_poll(void)
     last_us = now;
     badge_hid_state_t st;
     badge_hid_get_state(&st);
-    const gamepad_report_t* g    = &st.gamepad;
-    const bool              seen = st.device_connected && st.gamepad_seen;
+    const gamepad_report_t* g = &st.gamepad;
+    // Not device_connected: the driver clears it when any device goes, also a
+    // keyboard on the same hub. gamepad_seen is the controller's own.
+    const bool seen = st.gamepad_seen;
     if (seen && !g->valid) {
         return;  // another report of the same device: nothing new
     }
     if (seen && !connected) {
         ESP_LOGI(TAG, "Game controller connected");
+        // No SDL_CONTROLLERDEVICEADDED: the engine then sets is_joyst_mode but
+        // leaves is_keyboard_mode set, and the arrow keys never work again
+        // (seg009.c). Its first button or stick movement switches both.
         connected = true;
-        device_event(SDL_CONTROLLERDEVICEADDED);
     }
     if (!connected) {
         return;

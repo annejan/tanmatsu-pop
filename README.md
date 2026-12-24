@@ -4,6 +4,9 @@
 (1989) on the [Tanmatsu](https://nicolaielectronics.nl/tanmatsu/), with the
 [SDLPoP](https://github.com/NagyD/SDLPoP) engine.
 
+In the Tanmatsu app repository as `com.annejan.pop`: install it from the badge's
+app store.
+
 The app has no game data. You need your own copy of the DOS game.
 
 Version 0.1.0. Tested on a Tanmatsu with the data of version 1.4: played by hand

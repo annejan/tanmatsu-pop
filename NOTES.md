@@ -81,7 +81,7 @@
    is not tested in the release build. The human then played this
    version: badge keyboard, USB gamepad, quicksave, quickload and the exit through
    the menu all work.
-   Pull request: Nicolai-Electronics/app-repository #357.
+   Pull request: Nicolai-Electronics/app-repository #357, merged on 2026-12-24.
 
 Rule from the human (2026-12-24): an app that has a copy in /sd/apps may be
 removed from AppFS. Compare the two first (appfs_verify), and tell its session.

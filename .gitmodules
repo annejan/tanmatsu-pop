@@ -1,0 +1,14 @@
+[submodule "port-kit"]
+	path = port-kit
+	url = https://github.com/annejan/tanmatsu-port-kit
+[submodule "components/sdlpop/SDLPoP"]
+	path = components/sdlpop/SDLPoP
+	url = https://github.com/NagyD/SDLPoP
+[submodule "components/sdlpop/stb"]
+	path = components/sdlpop/stb
+	url = https://github.com/nothings/stb.git
+	shallow = true
+[submodule "components/sdlpop/SDL"]
+	path = components/sdlpop/SDL
+	url = https://github.com/libsdl-org/SDL.git
+	shallow = true

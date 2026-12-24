@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The static data without start values of SDLPoP (its replay buffer alone is
+# 346 KB) and SDL goes to PSRAM. The port's own files keep theirs in internal
+# RAM. Needs CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y.
+
+[scheme:sdlpop_extram_bss]
+entries:
+    bss -> extern_ram
+    common -> extern_ram
+
+[mapping:sdlpop]
+archive: libsdlpop.a
+entries:
+    if ESP_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (sdlpop_extram_bss)
+        opl3_dbopl (default)
+        pop_autorun (default)
+        pop_files (default)
+        pop_pad (default)
+        pop_tanmatsu (default)
+        sdl2_audio (default)
+        sdl2_core (default)
+        sdl2_events (default)
+        sdl2_video (default)

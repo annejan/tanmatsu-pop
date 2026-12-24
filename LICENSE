@@ -1,0 +1,53 @@
+Prince of Persia (SDLPoP) for Tanmatsu
+======================================
+
+This app is built from SDLPoP (https://github.com/NagyD/SDLPoP), an open
+source port of the DOS game Prince of Persia (Jordan Mechner, Broderbund,
+1989-1990). It needs the data of the original game, which is not part of this
+app or of this repository's own files. The parts have these licences.
+LICENSES/ has every licence text; REUSE.toml and the SPDX header of each
+source file say which file is under which.
+
+The app as a whole is under the GNU General Public License, version 3 or
+later (LICENSES/GPL-3.0-or-later.txt), because SDLPoP is. Each part keeps its
+own licence. All of them allow this combination.
+
+1. SDLPoP (components/sdlpop/SDLPoP, a git submodule) is copyright (C)
+   2013-2025 Dávid Nagy and the SDLPoP contributors, under the GNU General
+   Public License, version 3 or later (the header of each file). With it
+   comes:
+   - stb_vorbis (src/stb_vorbis.c), by Sean Barrett, in the public domain or
+     under the MIT licence, as the user chooses. This app uses it under the
+     MIT licence.
+   - src/opl3.h, copyright (C) 2013-2016 Alexey Khokholov (Nuke.YKT), under
+     the GNU General Public License, version 2 or later. Only this header is
+     used, not the synthesizer itself.
+   The submodule's data/ folder holds data of the original game. The app does
+   not contain it.
+
+2. The OPL synthesizer (components/dbopl) is the one of DOSBox, copyright (C)
+   2002-2018 The DOSBox Team, under the GNU General Public License, version 2
+   or later, by way of libADLMIDI. Its helper files in common/ are copyright
+   (C) 2017-2026 Vitaly Novichkov, under the GNU Lesser General Public
+   License, version 2.1 or later.
+
+3. SDL 2.32.10 (components/sdlpop/SDL, a git submodule) is copyright (C)
+   1997-2025 Sam Lantinga, under the zlib licence. The app uses its surfaces,
+   blitters and helpers. port/SDL_config_tanmatsu.h and port/SDL_image.h come
+   from SDL and SDL_image, under the same licence.
+
+4. stb_image and stb_image_write (components/sdlpop/stb, a git submodule) are
+   by Sean Barrett, in the public domain or under the MIT licence, as the user
+   chooses. This app uses them under the MIT licence.
+
+5. tanmatsu-port-kit (port-kit, a git submodule) is copyright (c) 2026
+   Anne Jan Brouwer. The SPDX header of each of its files gives the
+   licence: MIT, BSD-2-Clause, or Unlicense OR CC0-1.0.
+
+6. The Tanmatsu port (main, components/sdlpop/port, the build files and
+   tools) is copyright (c) 2026 Anne Jan Brouwer. The SPDX header of each
+   file gives its licence: GPL-3.0-or-later, GPL-2.0-or-later, MIT or CC0-1.0.
+
+Prince of Persia is a trademark of Ubisoft Entertainment. This port is not
+made, endorsed or supported by Ubisoft, by Jordan Mechner or by the SDLPoP
+team.

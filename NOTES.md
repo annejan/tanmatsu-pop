@@ -1,0 +1,58 @@
+# Notes
+
+## The human's answers
+
+- 2026-12-24: port the DOS version of Prince of Persia. The defaults below were
+  announced; no objection so far.
+
+## Decisions
+
+- Engine: SDLPoP aa2a17b (1.24 RC), unchanged submodule. Changes are made on
+  copies in the build folder: `pop_patch()` in `components/sdlpop/CMakeLists.txt`.
+- SDL: its own surfaces, blitters and RWops (2.32.10, as tanmatsu-keen and
+  tanmatsu-sc2); window, renderer, events, sound and time in `port/sdl2_*.c`.
+- Shared pieces: tanmatsu-port-kit cfabc18. Scaffold from tanmatsu-homm2
+  f7dba7e, input and lifecycle from tanmatsu-sc2 b74b850.
+- Data: the 21 `.DAT` files (363 KB) in `/sd/pop/data`. Settings, saved games,
+  hall of fame, replays, screenshots and the log in `/sd/pop`. The repository and
+  the app contain no game data. The SDLPoP submodule has the original's data in
+  `data/`: never package it.
+- Picture: 320x200 RGB24 to RGB565 on the CPU. Default 4:3, sharp: 640x480 made
+  on the CPU, since the PPA's steps of 1/16 give 640x475. "Fuzzy" and "blurry"
+  go through the PPA.
+- Sound: 44100 Hz. Music on DOSBox's OPL (`components/dbopl`, from tanmatsu-moo)
+  in OPL2 mode, not SDLPoP's Nuked OPL3: 780 against 5120 instructions a frame
+  on the host.
+- Tasks: game on core 0 (priority 5, 128 KB stack in PSRAM); sound (10), input
+  (6) and heartbeat (2) on core 1.
+- `CONFIG_FREERTOS_HZ=1000`: the engine waits with `SDL_Delay(1)`.
+- Fast forward (backquote) keeps the sound at its own speed.
+- PRINCE.EXE next to the settings changes the guards' skills (SDLPoP reads its
+  tables). Upstream's behaviour, kept; the README asks for the `.DAT` files only.
+- Licence: GPL-3.0-or-later as a whole. Commits stay local until the human
+  says "push". Slug `com.annejan.pop`.
+
+## Badge protocol
+
+- Claim with the tanmatsu MCP server (`badge_claim`, SD folder `/sd/pop`),
+  install with `appfs_install`, release after. Log: `/sd/pop/log.txt`; profile:
+  `/sd/pop/profile.bin`.
+- When the badge moves to another USB port, `build/.p4_usb_port` is out of date.
+- Unattended run: `/sd/pop/autorun.txt` (`port/pop_autorun.c`), debug builds.
+
+## Builds
+
+1. (2026-12-24, not on the badge yet) First build that links: 1,088,784 bytes,
+   17 pages of AppFS. The data is on the card, in `/sd/pop/data`.
+
+## Lessons for the skill
+
+- SDLPoP takes its path for saved games from an unset buffer when neither
+  `SDLPOP_SAVE_PATH` nor `HOME` is set. Source: SDLPoP seg000.c:2476-2485
+  (aa2a17b). Badge: no. Belongs: scaffold/patching.md.
+- `chdir()` is an ENOSYS stub in ESP-IDF 6.0.2; map relative paths with macros in
+  a force-included header. Source: esp_libc/src/realpath.c:120. Badge: no.
+  Belongs: scaffold/patching.md.
+- `SDL_image` must keep a palette PNG as an 8-bit surface when the game changes
+  the palette; stb_image cannot, its zlib decoder can. Source:
+  components/sdlpop/port/sdl2_image.c. Badge: no. Belongs: scaffold.md.

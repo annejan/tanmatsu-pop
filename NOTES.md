@@ -70,6 +70,10 @@
    there", loose pictures of a mod asked from the card hundreds of times.
    Music: dbopl is within 0.2 dB and 3.4 cents of the Nuked OPL3 it replaces, in
    all 22 tunes.
+   On the badge (fdce3c8): ten quicksaves and quickloads with the free memory the
+   same to the byte, two levels with random keys, the cutscene, a clean quit.
+   In AppFS and in /sd/apps/com.annejan.pop. Release build: 933,200 bytes, 15
+   pages, not yet run on the badge.
 
 Rule from the human (2026-12-24): an app that has a copy in /sd/apps may be
 removed from AppFS. Compare the two first (appfs_verify), and tell its session.

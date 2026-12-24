@@ -6,6 +6,12 @@
 
 The app has no game data. You need your own copy of the DOS game.
 
+Version 0.1.0. Tested on a Tanmatsu with scripted key presses and the data of
+version 1.4: all 14 levels start and run at the game's own 12 pictures a second,
+with the menu, quicksave, screenshots and music. Not tested yet: a whole game
+played by hand, versions 1.0 to 1.3, and a USB keyboard or controller on the
+badge.
+
 ## Install the game data
 
 Copy all `.DAT` files of the DOS version (1.0 to 1.4) to the folder
@@ -45,7 +51,7 @@ Saved games, the hall of fame, the settings and replays go to `/pop`.
 | Volume keys | speaker volume |
 | Power button | leave the game |
 
-A USB keyboard or game controller on the USB-A port works too. On a
+A USB keyboard or game controller on the USB-A port should work too. On a
 controller: X or a trigger for Shift, Y for up, A for down, Start for the menu.
 
 The picture is 4:3, as on a DOS monitor. Settings > Visuals has square pixels
@@ -62,6 +68,9 @@ make install DEVICE=tanmatsu    # over BadgeLink
 ```
 
 It needs ESP-IDF 6.0.2; put its path in `.IDF_PATH`.
+
+`tools/host/build.sh` builds the same code for a PC and plays a script of key
+presses, with the compiler's memory checks on.
 
 SDLPoP and SDL are unchanged submodules. `components/sdlpop/CMakeLists.txt`
 has the few changes to SDLPoP, made on copies in the build folder.

@@ -18,3 +18,5 @@ CLAUDE.md
 .vscode
 badgelink
 /gamedata
+*.orig
+*.rej

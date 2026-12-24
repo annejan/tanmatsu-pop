@@ -29,8 +29,9 @@
 - Fast forward (backquote) keeps the sound at its own speed.
 - PRINCE.EXE next to the settings changes the guards' skills (SDLPoP reads its
   tables). Upstream's behaviour, kept; the README asks for the `.DAT` files only.
-- Licence: GPL-3.0-or-later as a whole. Commits stay local until the human
-  says "push". Slug `com.annejan.pop`.
+- Licence: GPL-3.0-or-later as a whole. Slug `com.annejan.pop`.
+- 2026-12-24, the human: public repository and a tag. The pull request to the
+  app repository waits for one more test, with the binary of the tag.
 
 ## Badge protocol
 
@@ -49,14 +50,14 @@
    SDLPoP.ini, quicksave through a second file, engine messages in the log, key
    repeat in the menu, torch shadows without light.png). 1,090,864 bytes. The
    same code played levels on the host under ASAN without an error.
-3. (2026-12-24, 6008123) First runs on the badge, unattended, three times: intro,
+3. (2026-12-24, df8ca92) First runs on the badge, unattended, three times: intro,
    level 1, quicksave, quickload, screenshot, quit to the launcher. 12.0
    pictures a second (the game's own speed), 8.3 ms to make one, music 13 % of
    core 1, 24 MB of PSRAM free. .DAT files and existence checks now stay in
    memory: quickload 2.4 s to 0.1 s, start of a level 2.8 s to 0.5 s. Installed
    on the card in /sd/apps/com.annejan.pop, not in AppFS (Blood needs the room).
    Nobody has looked at the panel or listened yet.
-4. (2026-12-24, aa863f1) Tested unattended: all 14 levels with random keys, 8 s each, then the menu: no crash, 12.0
+4. (2026-12-24, 9359a28) Tested unattended: all 14 levels with random keys, 8 s each, then the menu: no crash, 12.0
    pictures a second in play, 24.1 MB of PSRAM free at the end as at the start.
    Pictures of the panel's own buffer (levels 1, 4, 7, 12, menu, intro) are
    right. The PC's microphone heard the intro up to 19 dB above the room, and the
@@ -70,7 +71,7 @@
    there", loose pictures of a mod asked from the card hundreds of times.
    Music: dbopl is within 0.2 dB and 3.4 cents of the Nuked OPL3 it replaces, in
    all 22 tunes.
-   On the badge (fdce3c8): ten quicksaves and quickloads with the free memory the
+   On the badge (18b3c47): ten quicksaves and quickloads with the free memory the
    same to the byte, two levels with random keys, the cutscene, a clean quit.
    In AppFS and in /sd/apps/com.annejan.pop. Release build: 933,200 bytes, 15
    pages, not yet run on the badge.
@@ -104,12 +105,12 @@ removed from AppFS. Compare the two first (appfs_verify), and tell its session.
 - An engine that checks again and again for a folder that is not there pays 15
   to 20 ms each time on the card: SDLPoP asked 111 times in one quickload, 2.1 s.
   `strace -e trace=file` on the host build lists the calls. Source:
-  components/sdlpop/port/pop_files.c, stat_remembered() (6008123). Badge: yes.
+  components/sdlpop/port/pop_files.c, stat_remembered() (df8ca92). Badge: yes.
   Belongs: storage-memory.md, "Read speed".
 - With the camera dark, the app can save the panel's own frame buffer after the
   PPA: esp_lcd_dpi_panel_get_frame_buffer(), a cache invalidate, turned upright,
   as a PNG on the card. It shows scale, letterbox, rotation and colours. Source:
-  components/sdlpop/port/pop_autorun.c, save_panel() (aa863f1). Badge: yes.
+  components/sdlpop/port/pop_autorun.c, save_panel() (9359a28). Badge: yes.
   Belongs: tanmatsu skill, unattended.md.
 - To test sound with nobody there: record the PC's microphone, render the same
   tune in the host build, and match the two spectrograms at each offset. A clear

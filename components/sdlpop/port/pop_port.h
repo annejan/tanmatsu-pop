@@ -18,7 +18,9 @@
 // Where the SD card is mounted, and the game's folder on it. The player sees
 // it as /pop on the card: data/ holds the DOS game's .DAT files, and the
 // settings, saved games and replays go next to it.
+#ifndef POP_SD_MOUNT  // tools/host has its own
 #define POP_SD_MOUNT "/sd"
+#endif
 #define POP_FOLDER   "/pop"
 #define POP_GAME_DIR POP_SD_MOUNT POP_FOLDER
 

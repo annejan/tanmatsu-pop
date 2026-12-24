@@ -1,0 +1,36 @@
+wait 1500
+key Enter
+wait 3000
+key Enter
+wait 9000
+key BS
+wait 500
+shot m1
+down Down
+wait 1500
+up Down
+shot m2
+key BS
+wait 300
+pad x
+wait 200
+pad right
+wait 700
+pad
+wait 300
+shot m3
+down Left
+wait 1000
+up Left
+shot m4
+key Fn F6
+wait 500
+key Shift =
+wait 500
+key Ctrl a
+wait 2000
+key Shift F6
+wait 500
+heap
+quit
+wait 1000

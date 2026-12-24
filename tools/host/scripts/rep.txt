@@ -1,0 +1,96 @@
+wait 1500
+key Enter
+wait 3000
+key Enter
+wait 8000
+key Ctrl Tab
+wait 1500
+shot r1
+fuzz 15000 5
+key F6
+wait 600
+fuzz 5000 6
+key Fn F3
+wait 900
+fuzz 8000 11
+shot r2
+key Ctrl Tab
+wait 700
+shot r3
+key x
+key y
+wait 300
+key Enter
+wait 2000
+shot r4
+key Ctrl r
+wait 4000
+key Tab
+wait 1500
+shot r5
+wait 10000
+shot r6
+key `
+wait 100
+down `
+wait 3000
+up `
+wait 500
+key f
+wait 2000
+shot r7
+wait 40000
+shot r8
+key Tab
+wait 4000
+shot r9
+key Esc
+wait 1000
+shot r10
+key Esc
+wait 1000
+key Ctrl r
+wait 4000
+key Enter
+wait 8000
+key Ctrl Tab
+wait 2000
+key Ctrl Tab
+wait 800
+key Enter
+wait 1500
+key Ctrl Tab
+wait 3000
+key Esc
+wait 500
+key Esc
+wait 500
+key Ctrl a
+wait 1000
+key Ctrl Tab
+wait 500
+key Esc
+wait 1000
+shot r11
+heap
+key Shift l
+wait 3000
+key Ctrl g
+wait 500
+shot r12
+key Shift l
+wait 4000
+key Enter
+wait 4000
+key Ctrl g
+wait 500
+shot r13
+wait 2000
+key Ctrl r
+wait 4000
+key Ctrl l
+wait 6000
+shot r14
+key Ctrl q
+wait 3000
+abort

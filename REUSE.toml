@@ -21,6 +21,7 @@ path = [
     "README.md",
     "NOTES.md",
     "docs/**",
+    "tools/host/scripts/**",
     "REUSE.toml",
     ".gitmodules",
     ".gitignore",

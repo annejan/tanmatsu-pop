@@ -1,0 +1,22 @@
+wait 1500
+key Enter
+wait 9000
+key Ctrl g
+wait 1000
+shot y0
+key Ctrl r
+wait 5000
+key Ctrl l
+wait 9000
+shot y1
+fuzz 5000 3
+key Ctrl v
+wait 1000
+key Ctrl r
+wait 5000
+shot y2
+key Shift l
+wait 5000
+quit
+wait 5000
+abort

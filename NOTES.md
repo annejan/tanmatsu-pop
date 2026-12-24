@@ -56,6 +56,15 @@
    memory: quickload 2.4 s to 0.1 s, start of a level 2.8 s to 0.5 s. Installed
    on the card in /sd/apps/com.annejan.pop, not in AppFS (Blood needs the room).
    Nobody has looked at the panel or listened yet.
+4. (2026-12-24, aa863f1) Tested unattended: all 14 levels with random keys, 8 s each, then the menu: no crash, 12.0
+   pictures a second in play, 24.1 MB of PSRAM free at the end as at the start.
+   Pictures of the panel's own buffer (levels 1, 4, 7, 12, menu, intro) are
+   right. The PC's microphone heard the intro up to 19 dB above the room, and the
+   tune matches the PC build's render with no drift over 20 s. Not tested: the
+   real keys (Shift with two arrows), a real gamepad.
+
+Rule from the human (2026-12-24): an app that has a copy in /sd/apps may be
+removed from AppFS. Compare the two first (appfs_verify), and tell its session.
 
 ## Lessons for the skill
 
@@ -85,3 +94,12 @@
   `strace -e trace=file` on the host build lists the calls. Source:
   components/sdlpop/port/pop_files.c, stat_remembered() (6008123). Badge: yes.
   Belongs: storage-memory.md, "Read speed".
+- With the camera dark, the app can save the panel's own frame buffer after the
+  PPA: esp_lcd_dpi_panel_get_frame_buffer(), a cache invalidate, turned upright,
+  as a PNG on the card. It shows scale, letterbox, rotation and colours. Source:
+  components/sdlpop/port/pop_autorun.c, save_panel() (aa863f1). Badge: yes.
+  Belongs: tanmatsu skill, unattended.md.
+- To test sound with nobody there: record the PC's microphone, render the same
+  tune in the host build, and match the two spectrograms at each offset. A clear
+  peak proves the tune, the same offset for the first and last third proves the
+  speed. Badge: yes. Belongs: tanmatsu skill, unattended.md.

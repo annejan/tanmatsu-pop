@@ -11,12 +11,14 @@
 #include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include "esp_attr.h"
+#include "esp_heap_caps.h"
 #include "pop_port.h"
 #include "tpk_crashlog.h"
 
@@ -104,10 +106,72 @@ static bool folder_missing(const char* full)
     return !known[count++].there;
 }
 
+// The engine opens its .DAT files again for every level and every quickload, and
+// reads them one small picture at a time, which took 3 seconds from the card.
+// All of them together are 0.4 MB: keep each in memory from its first use on,
+// and remember which ones are not there. Only the game's task asks.
+// NULL and *known: the file is not there. NULL and not *known: ask the card.
+static FILE* open_dat_in_memory(const char* full, bool* known)
+{
+    static EXT_RAM_BSS_ATTR struct {
+        char   path[112];
+        char*  data;  // NULL: not there
+        size_t size;
+    } dats[96];
+    static size_t count;
+
+    *known           = false;
+    const size_t len = strlen(full);
+    if (len < 4 || len >= sizeof(dats[0].path) || strcasecmp(full + len - 4, ".dat") != 0) {
+        return NULL;
+    }
+    size_t i = 0;
+    while (i < count && strcmp(dats[i].path, full) != 0) {
+        i++;
+    }
+    if (i == count) {
+        if (count == sizeof(dats) / sizeof(dats[0])) {
+            return NULL;
+        }
+        FILE* f = fopen(full, "rb");
+        if (f != NULL) {
+            struct stat st;
+            char*       data = NULL;
+            if (fstat(fileno(f), &st) == 0 && st.st_size > 0) {
+                data = heap_caps_malloc((size_t)st.st_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+            }
+            const bool ok = data != NULL && fread(data, 1, (size_t)st.st_size, f) == (size_t)st.st_size;
+            fclose(f);
+            if (!ok) {
+                heap_caps_free(data);
+                return NULL;
+            }
+            dats[i].data = data;
+            dats[i].size = (size_t)st.st_size;
+        } else if (errno != ENOENT) {
+            return NULL;
+        }
+        strcpy(dats[i].path, full);
+        count++;
+    }
+    *known = true;
+    return dats[i].data != NULL ? fmemopen(dats[i].data, dats[i].size, "rb") : NULL;
+}
+
 FILE* pop_fopen(const char* path, const char* mode)
 {
     char        full[PATH_SIZE];
     const char* p = on_card(path, full);
+    if (p != NULL && strcmp(mode, "rb") == 0) {
+        bool  known;
+        FILE* f = open_dat_in_memory(p, &known);
+        if (known) {
+            if (f == NULL) {
+                errno = ENOENT;
+            }
+            return f;
+        }
+    }
     if (p != NULL && folder_missing(p)) {
         errno = ENOENT;
         return NULL;
@@ -115,11 +179,45 @@ FILE* pop_fopen(const char* path, const char* mode)
     return p != NULL ? fopen(p, mode) : NULL;
 }
 
+// The engine asks for the same few files and folders again before each picture:
+// over a hundred times for one quickload, and one answer from the card takes
+// 15 ms. In data/ and .SDLPoP/ nothing changes while the game runs, so remember
+// the answers. Settings, saved games and replays are elsewhere: always ask.
+static int stat_remembered(const char* full, struct stat* st)
+{
+    static EXT_RAM_BSS_ATTR struct {
+        char        path[112];
+        bool        there;
+        struct stat st;
+    } known[96];
+    static size_t count;
+
+    const bool fixed = strncmp(full, POP_GAME_DIR "/data/", sizeof(POP_GAME_DIR "/data/") - 1) == 0 ||
+                       strncmp(full, POP_GAME_DIR "/.SDLPoP", sizeof(POP_GAME_DIR "/.SDLPoP") - 1) == 0;
+    if (!fixed || strlen(full) >= sizeof(known[0].path)) {
+        return stat(full, st);
+    }
+    size_t i = 0;
+    while (i < count && strcmp(known[i].path, full) != 0) {
+        i++;
+    }
+    if (i == count) {
+        if (count == sizeof(known) / sizeof(known[0])) {
+            return stat(full, st);
+        }
+        known[i].there = stat(full, &known[i].st) == 0;
+        strcpy(known[i].path, full);
+        count++;
+    }
+    *st = known[i].st;
+    return known[i].there ? 0 : -1;
+}
+
 int pop_stat(const char* path, struct stat* st)
 {
     char        full[PATH_SIZE];
     const char* p = on_card(path, full);
-    if (p == NULL || folder_missing(p) || stat(p, st) != 0) {
+    if (p == NULL || folder_missing(p) || stat_remembered(p, st) != 0) {
         errno = ENOENT;
         // seg009.c, open_dat_from_root_or_data_dir(), looks at st_mode
         // without a look at the result.

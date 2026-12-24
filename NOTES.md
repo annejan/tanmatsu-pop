@@ -49,6 +49,13 @@
    SDLPoP.ini, quicksave through a second file, engine messages in the log, key
    repeat in the menu, torch shadows without light.png). 1,090,864 bytes. The
    same code played levels on the host under ASAN without an error.
+3. (2026-12-24, 6008123) First runs on the badge, unattended, three times: intro,
+   level 1, quicksave, quickload, screenshot, quit to the launcher. 12.0
+   pictures a second (the game's own speed), 8.3 ms to make one, music 13 % of
+   core 1, 24 MB of PSRAM free. .DAT files and existence checks now stay in
+   memory: quickload 2.4 s to 0.1 s, start of a level 2.8 s to 0.5 s. Installed
+   on the card in /sd/apps/com.annejan.pop, not in AppFS (Blood needs the room).
+   Nobody has looked at the panel or listened yet.
 
 ## Lessons for the skill
 
@@ -73,3 +80,8 @@
 - `SDL_image` must keep a palette PNG as an 8-bit surface when the game changes
   the palette; stb_image cannot, its zlib decoder can. Source:
   components/sdlpop/port/sdl2_image.c. Badge: no. Belongs: scaffold.md.
+- An engine that checks again and again for a folder that is not there pays 15
+  to 20 ms each time on the card: SDLPoP asked 111 times in one quickload, 2.1 s.
+  `strace -e trace=file` on the host build lists the calls. Source:
+  components/sdlpop/port/pop_files.c, stat_remembered() (6008123). Badge: yes.
+  Belongs: storage-memory.md, "Read speed".

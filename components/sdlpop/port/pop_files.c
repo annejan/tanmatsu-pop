@@ -102,7 +102,11 @@ static bool folder_missing(const char* full)
     }
     struct stat st;
     memcpy(known[count].path, full, len);
-    known[count].there = stat(known[count].path, &st) == 0;
+    known[count].path[len] = '\0';
+    known[count].there     = stat(known[count].path, &st) == 0;
+    if (!known[count].there && errno != ENOENT) {
+        return false;  // the card did not answer: ask again next time
+    }
     return !known[count++].there;
 }
 
@@ -158,6 +162,55 @@ static FILE* open_dat_in_memory(const char* full, bool* known)
     return dats[i].data != NULL ? fmemopen(dats[i].data, dats[i].size, "rb") : NULL;
 }
 
+// The engine asks for the same files and folders again before each picture:
+// over a hundred times for one quickload, and one answer from the card takes
+// 15 ms. In data/, mods/ and .SDLPoP/ nothing changes while the game runs, so
+// remember the answers. A folder with a few loose pictures gives a name for
+// each picture that is not in it, hundreds in all: hence the hash.
+// Settings, saved games and replays are elsewhere: always ask.
+static int stat_remembered(const char* full, struct stat* st)
+{
+    enum { SLOTS = 2048 };  // a power of two; 0.4 MB of PSRAM
+    static EXT_RAM_BSS_ATTR struct {
+        char        path[112];  // empty: a free slot
+        bool        there;
+        struct stat st;
+    } known[SLOTS];
+    static size_t count;
+
+    const bool fixed = strncmp(full, POP_GAME_DIR "/data/", sizeof(POP_GAME_DIR "/data/") - 1) == 0 ||
+                       strncmp(full, POP_GAME_DIR "/mods/", sizeof(POP_GAME_DIR "/mods/") - 1) == 0 ||
+                       strncmp(full, POP_GAME_DIR "/.SDLPoP", sizeof(POP_GAME_DIR "/.SDLPoP") - 1) == 0;
+    if (!fixed || strlen(full) >= sizeof(known[0].path)) {
+        return stat(full, st);
+    }
+    uint32_t hash = 2166136261u;  // FNV-1a
+    for (const char* c = full; *c != '\0'; c++) {
+        hash = (hash ^ (uint8_t)*c) * 16777619u;
+    }
+    size_t i = hash % SLOTS;
+    while (known[i].path[0] != '\0' && strcmp(known[i].path, full) != 0) {
+        i = (i + 1) % SLOTS;
+    }
+    if (known[i].path[0] == '\0') {
+        if (count >= SLOTS * 3 / 4) {
+            return stat(full, st);
+        }
+        known[i].there = stat(full, &known[i].st) == 0;
+        if (!known[i].there && errno != ENOENT) {
+            return -1;  // the card did not answer: ask again next time
+        }
+        strcpy(known[i].path, full);
+        count++;
+    }
+    if (!known[i].there) {
+        errno = ENOENT;
+        return -1;
+    }
+    *st = known[i].st;
+    return 0;
+}
+
 FILE* pop_fopen(const char* path, const char* mode)
 {
     char        full[PATH_SIZE];
@@ -176,41 +229,12 @@ FILE* pop_fopen(const char* path, const char* mode)
         errno = ENOENT;
         return NULL;
     }
+    // A loose picture that the folder does not have.
+    struct stat st;
+    if (p != NULL && strcmp(mode, "rb") == 0 && strstr(p, "/res") != NULL && stat_remembered(p, &st) != 0) {
+        return NULL;
+    }
     return p != NULL ? fopen(p, mode) : NULL;
-}
-
-// The engine asks for the same few files and folders again before each picture:
-// over a hundred times for one quickload, and one answer from the card takes
-// 15 ms. In data/ and .SDLPoP/ nothing changes while the game runs, so remember
-// the answers. Settings, saved games and replays are elsewhere: always ask.
-static int stat_remembered(const char* full, struct stat* st)
-{
-    static EXT_RAM_BSS_ATTR struct {
-        char        path[112];
-        bool        there;
-        struct stat st;
-    } known[96];
-    static size_t count;
-
-    const bool fixed = strncmp(full, POP_GAME_DIR "/data/", sizeof(POP_GAME_DIR "/data/") - 1) == 0 ||
-                       strncmp(full, POP_GAME_DIR "/.SDLPoP", sizeof(POP_GAME_DIR "/.SDLPoP") - 1) == 0;
-    if (!fixed || strlen(full) >= sizeof(known[0].path)) {
-        return stat(full, st);
-    }
-    size_t i = 0;
-    while (i < count && strcmp(known[i].path, full) != 0) {
-        i++;
-    }
-    if (i == count) {
-        if (count == sizeof(known) / sizeof(known[0])) {
-            return stat(full, st);
-        }
-        known[i].there = stat(full, &known[i].st) == 0;
-        strcpy(known[i].path, full);
-        count++;
-    }
-    *st = known[i].st;
-    return known[i].there ? 0 : -1;
 }
 
 int pop_stat(const char* path, struct stat* st)

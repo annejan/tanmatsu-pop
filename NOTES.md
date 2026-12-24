@@ -62,6 +62,14 @@
    right. The PC's microphone heard the intro up to 19 dB above the room, and the
    tune matches the PC build's render with no drift over 20 s. Not tested: the
    real keys (Shift with two arrows), a real gamepad.
+5. (2026-12-24) After four testers on the host build, each checked by a second:
+   14 confirmed defects fixed. A leak of 100 bytes of internal RAM for each
+   sprite set, a full card that destroyed the old quicksave and said it was
+   saved, a replay that replaced the player's settings, a name question hidden
+   behind the menu, tunes cut off at their end, a card error remembered as "not
+   there", loose pictures of a mod asked from the card hundreds of times.
+   Music: dbopl is within 0.2 dB and 3.4 cents of the Nuked OPL3 it replaces, in
+   all 22 tunes.
 
 Rule from the human (2026-12-24): an app that has a copy in /sd/apps may be
 removed from AppFS. Compare the two first (appfs_verify), and tell its session.
@@ -103,3 +111,8 @@ removed from AppFS. Compare the two first (appfs_verify), and tell its session.
   tune in the host build, and match the two spectrograms at each offset. A clear
   peak proves the tune, the same offset for the first and last third proves the
   speed. Badge: yes. Belongs: tanmatsu skill, unattended.md.
+- picolibc's fclose() does not report a write that failed: a save of under 8 KB
+  is written inside fclose(), and a full card gives an empty file and success.
+  Call fflush() and ferror() first. Source: components/sdlpop/CMakeLists.txt,
+  pop_patch(seg000). Badge: no (disassembly and a full disk on the host).
+  Belongs: storage-memory.md.

@@ -72,14 +72,52 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
         "\tfor (char* c = input_filename@SEMI@ *c != 0@SEMI@ ++c) if (strchr(\"/\\\\:*?<>|\\\"\", *c)) *c = '_'@SEMI@
 \tchar full_filename[POP_MAX_PATH] = \"\"@SEMI@\n"
         "\t\tfclose(replay_fp)@SEMI@\n\t\treplay_fp = NULL@SEMI@\n\t}\n\n\treturn 1@SEMI@"
-        "\t\tint ok = !ferror(replay_fp)@SEMI@\n\t\tif (fclose(replay_fp) != 0) ok = 0@SEMI@
+        "\t\tint ok = fflush(replay_fp) == 0 && !ferror(replay_fp)@SEMI@\n\t\tif (fclose(replay_fp) != 0) ok = 0@SEMI@\n\t\tif (!ok) remove(full_filename)@SEMI@
 \t\treplay_fp = NULL@SEMI@\n\t\treturn ok@SEMI@\n\t}\n\n\treturn 0@SEMI@"
+        # A replay's options and mod replaced the player's own for good. Tab
+        # keeps the replay's pictures: this frame is still drawn with them, and
+        # the next replay loads its own.
+        "void apply_replay_options(void) {\n"
+        "static fixes_options_type stored_fixes@SEMI@\nstatic custom_options_type stored_custom, stored_custom_defaults@SEMI@
+static byte stored_use_custom, options_stored, other_resources@SEMI@\nstatic char stored_mod_data_path[POP_MAX_PATH]@SEMI@
+extern bool were_settings_changed@SEMI@ // menu.c
+void save_ingame_settings(void)@SEMI@\n
+void apply_replay_options(void) {\n\tstored_fixes = fixes_saved@SEMI@\n\tstored_custom = custom_saved@SEMI@
+\tstored_custom_defaults = custom_defaults@SEMI@\n\tstored_use_custom = use_custom_options@SEMI@
+\tmemcpy(stored_mod_data_path, mod_data_path, sizeof(mod_data_path))@SEMI@\n\toptions_stored = 1@SEMI@\n"
+        "\treload_resources()@SEMI@\n}\n\nvoid restore_normal_options(void) {\n"
+        "\treload_resources()@SEMI@\n\tother_resources = strcmp(levelset_name, stored_levelset_name) != 0@SEMI@\n}\n\nvoid restore_normal_options(void) {\n"
+        "\tmemcpy(levelset_name, stored_levelset_name, sizeof(levelset_name))@SEMI@\n\tuse_custom_levelset = (levelset_name[0] == '\\0') ? 0 : 1@SEMI@\n"
+        "\tmemcpy(levelset_name, stored_levelset_name, sizeof(levelset_name))@SEMI@\n\tuse_custom_levelset = (levelset_name[0] == '\\0') ? 0 : 1@SEMI@
+\tif (options_stored) {\n\t\toptions_stored = 0@SEMI@\n\t\tfixes_saved = stored_fixes@SEMI@\n\t\tcustom_saved = stored_custom@SEMI@
+\t\tcustom_defaults = stored_custom_defaults@SEMI@\n\t\tturn_fixes_and_enhancements_on_off(use_fixes_and_enhancements)@SEMI@
+\t\tturn_custom_options_on_off(stored_use_custom)@SEMI@\n\t\tmemcpy(mod_data_path, stored_mod_data_path, sizeof(mod_data_path))@SEMI@
+\t\tif (were_settings_changed) {\n\t\t\tsave_ingame_settings()@SEMI@\n\t\t\twere_settings_changed = false@SEMI@\n\t\t}\n\t}
+\tif (!replaying && other_resources) {\n\t\tother_resources = 0@SEMI@\n\t\tstop_sounds()@SEMI@\n\t\treload_resources()@SEMI@\n\t}\n"
+        # The menu, drawn over the picture, hid the question for the name.
+        "\t// prompt for replay filename\n"
+        "\tif (is_menu_shown) menu_was_closed()@SEMI@\n\t// prompt for replay filename\n"
+    )
+    # A map of a level that is not there: room -1 and a table's row -1.
+    pop_patch(screenshot
+        "\tif (!cheats_enabled) return@SEMI@"
+        "\tif (!cheats_enabled || start_level < 0 || is_cutscene || is_ending_sequence) return@SEMI@"
     )
     # The menu's texts as pointers to flash: 320 bytes a setting less of
     # internal RAM, 52 KB in all.
     pop_patch(menu
         "\tchar text[64]@SEMI@\n\tchar explanation[256]@SEMI@"
         "\tconst char* text@SEMI@\n\tconst char* explanation@SEMI@"
+        # During a replay the options are the replay's: restore_normal_options()
+        # saves the player's.
+        "\tif (were_settings_changed) {\n\t\tsave_ingame_settings()@SEMI@"
+        "\tif (were_settings_changed && !replaying) {\n\t\tsave_ingame_settings()@SEMI@"
+        # The engine reads enable_fade nowhere.
+        "#ifdef USE_FADE\n\t\t{.id = SETTING_ENABLE_FADE,"
+        "#if 0 // does nothing\n\t\t{.id = SETTING_ENABLE_FADE,"
+        # Last in SDLPoP.cfg, so that a file without it is still read.
+        "\tprocess(custom_saved)@SEMI@\n"
+        "\tprocess(custom_saved)@SEMI@\n\tprocess(cheats_enabled)@SEMI@\n"
     )
     # Music and an effect together can pass 16 bits. The flag that starts a tune
     # is set under the audio lock: the compiler moved it before the tune's own
@@ -90,6 +128,32 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
 \t\t\t\t\t((short*)stream)[sample] = sum > 32767 ? 32767 : sum < -32768 ? -32768 : sum@SEMI@"
         "\tmidi_playing = 1@SEMI@"
         "\tSDL_LockAudio()@SEMI@\n\tmidi_playing = 1@SEMI@\n\tSDL_UnlockAudio()@SEMI@"
+        # The notes that still sound when a tune ends die away under a fade of
+        # 250 ms, also when the engine stops all sounds just then. They stopped
+        # dead, and an effect that played lost the rest of its block.
+        "void midi_callback(void *userdata, Uint8 *stream, int len) {\n"
+        "int midi_tail_frames@SEMI@
+void midi_tail(short* stream, int frames) {
+\tshort buffer[256 * 2]@SEMI@
+\twhile (frames > 0 && midi_tail_frames > 0) {
+\t\tint n = MIN(MIN(frames, midi_tail_frames), 256)@SEMI@
+\t\tOPL3_GenerateStream(&opl_chip, buffer, n)@SEMI@
+\t\tfor (int i = 0@SEMI@ i < n * 2@SEMI@ ++i) {
+\t\t\tint sum = stream[i]@SEMI@
+\t\t\tif (is_sound_on && enable_music) sum += buffer[i] * (midi_tail_frames - i / 2) / (mixing_freq / 4)@SEMI@
+\t\t\tstream[i] = sum > 32767 ? 32767 : sum < -32768 ? -32768 : sum@SEMI@
+\t\t}
+\t\tstream += n * 2@SEMI@
+\t\tframes -= n@SEMI@
+\t\tmidi_tail_frames -= n@SEMI@
+\t}
+}
+
+void midi_callback(void *userdata, Uint8 *stream, int len) {\n"
+        "\t\t\t\tSDL_memset(stream, 0, frames_needed * 4)@SEMI@\n"
+        "\t\t\t\tmidi_tail_frames = mixing_freq / 4@SEMI@\n\t\t\t\tmidi_tail((short*)stream, frames_needed)@SEMI@\n"
+        "\tstop_midi()@SEMI@\n\tif (buffer == NULL) return@SEMI@\n"
+        "\tstop_midi()@SEMI@\n\tSDL_LockAudio()@SEMI@\n\tmidi_tail_frames = 0@SEMI@\n\tSDL_UnlockAudio()@SEMI@\n\tif (buffer == NULL) return@SEMI@\n"
     )
     # Room -1, which check_chomped_kid() can pass, was looked up in the table of
     # rooms. It means "no room", as 0 does.
@@ -100,15 +164,28 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     # A new game over a running one leaked the pictures behind the figures.
     # The quicksave goes to a second file first, and is read once in full before
     # it changes the game: one bad write cost the old save and mixed two levels.
+    # picolibc's fclose() does not report a write that failed, so flush first.
+    # Below the last row of y_land[]: keep falling until exit_room() moves him to
+    # the room below. check_grab() reads the same table, so return before it.
+    pop_patch(seg005
+        "\tif ((word)y_land[Char.curr_row + 1] > (word)Char.y) {"
+        "\tif (Char.curr_row > 3) return@SEMI@\n\tif ((word)y_land[Char.curr_row + 1] > (word)Char.y) {"
+    )
     pop_patch(seg000
+        # The menu's cheats setting is in SDLPoP.cfg, read before this.
+        "\tcheats_enabled = check_param(\"megahit\") != NULL@SEMI@"
+        "\tif (check_param(\"megahit\") != NULL) cheats_enabled = 1@SEMI@"
         "\tis_ending_sequence = false@SEMI@ // added\n\tpeels_count = 0@SEMI@"
         "\tis_ending_sequence = false@SEMI@ // added\n\tfree_peels()@SEMI@"
 
         "\tquick_fp = fopen(path, \"wb\")@SEMI@\n\tif (quick_fp != NULL) {\n\t\tprocess_save((void*) quick_version, COUNT(quick_version))@SEMI@\n\t\tok = quick_process(process_save)@SEMI@\n\t\tfclose(quick_fp)@SEMI@\n\t\tquick_fp = NULL@SEMI@"
         "\tchar new_path[POP_MAX_PATH + 8]@SEMI@\n\tsnprintf(new_path, sizeof(new_path), \"%s.new\", path)@SEMI@\n\tquick_fp = fopen(new_path, \"wb\")@SEMI@
 \tif (quick_fp != NULL) {\n\t\tok = process_save((void*) quick_version, COUNT(quick_version)) && quick_process(process_save)@SEMI@
-\t\tif (fclose(quick_fp) != 0) ok = 0@SEMI@\n\t\tquick_fp = NULL@SEMI@
+\t\tif (fflush(quick_fp) != 0) ok = 0@SEMI@\n\t\tif (fclose(quick_fp) != 0) ok = 0@SEMI@\n\t\tquick_fp = NULL@SEMI@
 \t\tif (ok) {\n\t\t\tremove(path)@SEMI@\n\t\t\tok = rename(new_path, path) == 0@SEMI@\n\t\t} else {\n\t\t\tremove(new_path)@SEMI@\n\t\t}"
+
+        "\t\tif (fwrite(&hitp_beg_lev, 1, 2, handle) != 2) goto error@SEMI@"
+        "\t\tif (fwrite(&hitp_beg_lev, 1, 2, handle) != 2 || fflush(handle) != 0) goto error@SEMI@"
 
         "int quick_load(void) {"
         "static int process_check(void* data, size_t data_size) {\n\tstatic byte skipped[sizeof(level_type)]@SEMI@
@@ -126,6 +203,9 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     # of 2), and free them. Fast forward keeps the sound at its own speed: ten
     # times the synthesizer's work does not fit in a core.
     pop_patch(seg009
+        # Settings changed during a replay are saved with the player's options.
+        "void quit(int exit_code) {\n"
+        "void quit(int exit_code) {\n\textern void restore_normal_options(void)@SEMI@\n\tif (replaying) restore_normal_options()@SEMI@\n"
         "malloc(sizeof(sound_buffer_type) + expanded_length)"
         "malloc(sizeof(sound_buffer_type))"
         "malloc(sizeof(short) * converted_buffer->converted.length)"
@@ -139,6 +219,16 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
         "\tif (false) {\n\t\tlen = len_orig * audio_speed@SEMI@"
         "\tif (audio_speed > 1) {\n\n"
         "\tif (false) {\n\n"
+        # The palette block of every sprite set was never freed.
+        "\tset_loaded_palette(pal_ptr)@SEMI@\n\treturn chtab@SEMI@"
+        "\tset_loaded_palette(pal_ptr)@SEMI@\n\tfree(shpl)@SEMI@\n\treturn chtab@SEMI@"
+        # The end of a tune: see midi above. stop_ogg() ran at every stop of the
+        # sounds and paused the device, which silenced that end too.
+        "\t\tmidi_callback(userdata, stream, len)@SEMI@\n\t} else if (ogg_playing) {\n\t\togg_callback(userdata, stream, len)@SEMI@\n\t}"
+        "\t\tmidi_callback(userdata, stream, len)@SEMI@\n\t} else {\n\t\textern void midi_tail(short* stream, int frames)@SEMI@
+\t\tif (ogg_playing) ogg_callback(userdata, stream, len)@SEMI@\n\t\tmidi_tail((short*)stream, len / 4)@SEMI@\n\t}"
+        "\tSDL_PauseAudio(1)@SEMI@\n\tif (!ogg_playing) return@SEMI@"
+        "\tif (!ogg_playing) return@SEMI@"
     )
 endif()
 

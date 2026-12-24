@@ -40,6 +40,8 @@ Saved games, the hall of fame, the settings and replays go to `/pop`.
 | Ctrl + L | load the game, in the title screens |
 | Ctrl + A | restart the level |
 | Fn + F6 (F12) | screenshot to `/pop/screenshots` |
+| Ctrl + Tab | start or stop the recording of a replay (`/pop/replays`) |
+| Tab | in the title screens: play the replays; during a replay: the next one |
 | Volume keys | speaker volume |
 | Power button | leave the game |
 

@@ -43,6 +43,7 @@ void pop_autorun_poll(void)
 #include "bsp/display.h"
 #include "esp_cache.h"
 #include "esp_lcd_mipi_dsi.h"
+#include "tpk_display.h"
 #endif
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -97,13 +98,18 @@ static void save_panel(const char* name)
         return;
     }
     enum { W = 480, H = 800 };
+    // tpk_display flips between the two: the first picture goes to fb[1]. This
+    // is the game's task, so no new picture comes while it copies.
+    tpk_display_present_wait();
+    tpk_display_stats_t shown;
+    tpk_display_get_stats(&shown);
+    const Uint16* from = fb[shown.presented & 1];
     // The PPA wrote it: the cache may hold older pixels.
-    esp_cache_msync(fb[0], W * H * 2, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+    esp_cache_msync((void*)from, W * H * 2, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
     SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, H, W, 16, SDL_PIXELFORMAT_RGB565);
     if (s == NULL) {
         return;
     }
-    const Uint16* from = fb[0];
     for (int y = 0; y < W; y++) {
         Uint16* line = (Uint16*)((Uint8*)s->pixels + y * s->pitch);
         for (int x = 0; x < H; x++) {

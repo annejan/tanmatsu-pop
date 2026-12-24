@@ -275,7 +275,9 @@ int IMG_SavePNG(SDL_Surface* surface, const char* file)
     FILE* f      = pop_fopen(file, "wb");
     if (f != NULL) {
         const int written = stbi_write_png_to_func(write_part, f, rgb->w, rgb->h, 3, rgb->pixels, rgb->pitch);
-        if (fclose(f) == 0 && written) {
+        // picolibc's fclose() does not report a write that failed.
+        const bool ok = written && fflush(f) == 0 && !ferror(f);
+        if (fclose(f) == 0 && ok) {
             result = 0;
         } else {
             pop_remove(file);

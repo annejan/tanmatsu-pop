@@ -6,11 +6,11 @@
 
 The app has no game data. You need your own copy of the DOS game.
 
-Version 0.1.0. Tested on a Tanmatsu with scripted key presses and the data of
-version 1.4: all 14 levels start and run at the game's own 12 pictures a second,
-with the menu, quicksave, screenshots and music. Not tested yet: a whole game
-played by hand, versions 1.0 to 1.3, and a USB keyboard or controller on the
-badge.
+Version 0.1.0. Tested on a Tanmatsu with the data of version 1.4: played by hand
+with the badge's keyboard and with a USB game controller, with quicksave,
+quickload and the way out through the menu. In runs with scripted key presses
+all 14 levels start and run at the game's own 12 pictures a second. Not tested
+yet: a whole game from start to end, versions 1.0 to 1.3, and a USB keyboard.
 
 ## Install the game data
 
@@ -51,7 +51,7 @@ Saved games, the hall of fame, the settings and replays go to `/pop`.
 | Volume keys | speaker volume |
 | Power button | leave the game |
 
-A USB keyboard or game controller on the USB-A port should work too. On a
+A USB game controller on the USB-A port works too, and a USB keyboard should. On a
 controller: X or a trigger for Shift, Y for up, A for down, Start for the menu.
 
 The picture is 4:3, as on a DOS monitor. Settings > Visuals has square pixels

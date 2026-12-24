@@ -78,8 +78,9 @@
    /sd/apps/com.annejan.pop, with metadata.json and LICENSE. On the badge: intro
    music 13 to 18 dB above the room, level 1 with the right picture. Keys were
    set over JTAG, and JTAG also sent it back to the launcher: the power button
-   is not tested in the release build. Left before the pull request to the app
-   repository: the human plays this binary.
+   is not tested in the release build. The human then played this
+   version: badge keyboard, USB gamepad, quicksave, quickload and the exit through
+   the menu all work.
 
 Rule from the human (2026-12-24): an app that has a copy in /sd/apps may be
 removed from AppFS. Compare the two first (appfs_verify), and tell its session.

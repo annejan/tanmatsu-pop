@@ -91,6 +91,12 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
         "\tmidi_playing = 1@SEMI@"
         "\tSDL_LockAudio()@SEMI@\n\tmidi_playing = 1@SEMI@\n\tSDL_UnlockAudio()@SEMI@"
     )
+    # Room -1, which check_chomped_kid() can pass, was looked up in the table of
+    # rooms. It means "no room", as 0 does.
+    pop_patch(seg006
+        "int find_room_of_tile() {\n\tagain:"
+        "int find_room_of_tile() {\n\tif (curr_room < 0) curr_room = 0@SEMI@\n\tagain:"
+    )
     # A new game over a running one leaked the pictures behind the figures.
     # The quicksave goes to a second file first, and is read once in full before
     # it changes the game: one bad write cost the old save and mixed two levels.
@@ -189,7 +195,7 @@ idf_component_register(
     SRCS ${pop_srcs} ${sdl_srcs} ${port_srcs}
     INCLUDE_DIRS port
     PRIV_INCLUDE_DIRS ${SDL_ROOT} ${SDL_INC}
-    PRIV_REQUIRES badge-bsp dbopl esp_hw_support esp_pm esp_timer
+    PRIV_REQUIRES badge-bsp dbopl esp_hw_support esp_lcd esp_mm esp_pm esp_timer
         tpk_audio tpk_badge_hid tpk_crashlog tpk_display tpk_profiler tpk_sdlog
     LDFRAGMENTS linker.lf
 )

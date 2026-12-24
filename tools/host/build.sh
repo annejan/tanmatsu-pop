@@ -31,7 +31,7 @@ python3 -I tools/host/patch.py "$O/gen"
 SAN="-fsanitize=address,undefined"
 F="-m32 -g -O1 -w -fno-omit-frame-pointer $SAN -I$root/tools/host/stub -I$O/inc -I$O/inc/SDL2 -I$C/port
    -I$K/tpk_display/include -I$K/tpk_audio/include -I$K/tpk_crashlog/include -idirafter $BSP
-   -funsigned-char '-DPOP_SD_MOUNT=\"$O/sd\"'"
+   -funsigned-char -DPOP_HOST '-DPOP_SD_MOUNT=\"$O/sd\"'"
 {
     for f in "$O"/gen/*.c; do
         n=$(basename "$f" .c)

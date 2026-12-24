@@ -11,6 +11,9 @@
 //   down NAME       press a key and hold it ("Left Shift", "Right")
 //   up NAME         let it go
 //   mem             log the free memory
+//   fuzz MS SEED    press and hold random game keys for MS milliseconds
+//   panel NAME      save what the panel shows as panel_NAME.png in the game's
+//                   folder: upright as on the badge, after the PPA's scaling
 //   quit            leave the game, as the power button does
 // The names are SDL's (SDL_GetScancodeName()).
 
@@ -30,11 +33,17 @@ void pop_autorun_poll(void)
 #else
 
 #include <SDL.h>
+#include <SDL_image.h>
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef POP_HOST
+#include "bsp/display.h"
+#include "esp_cache.h"
+#include "esp_lcd_mipi_dsi.h"
+#endif
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -49,6 +58,64 @@ static char*   script;
 static char*   next_line;  // NULL: no script runs
 static int64_t wait_until_us;
 static int     key_to_release;
+
+static const int fuzz_keys[] = {SDL_SCANCODE_UP,   SDL_SCANCODE_DOWN,   SDL_SCANCODE_LEFT,
+                                SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,  SDL_SCANCODE_RIGHT,
+                                SDL_SCANCODE_UP,   SDL_SCANCODE_LSHIFT, SDL_SCANCODE_LSHIFT};
+static int64_t   fuzz_until_us;
+static uint32_t  fuzz_random;
+
+// One random key goes down, or up when it was down.
+static void fuzz_step(void)
+{
+    const bool over = esp_timer_get_time() >= fuzz_until_us;
+    fuzz_random     = fuzz_random * 1103515245u + 12345u;
+    const Uint8* held = SDL_GetKeyboardState(NULL);
+    if (over) {
+        fuzz_until_us = 0;
+        for (size_t i = 0; i < SDL_arraysize(fuzz_keys); i++) {
+            if (held[fuzz_keys[i]]) {
+                pop_events_inject_key(fuzz_keys[i], false);
+            }
+        }
+        return;
+    }
+    const int key = fuzz_keys[(fuzz_random >> 16) % SDL_arraysize(fuzz_keys)];
+    pop_events_inject_key(key, !held[key]);
+    wait_until_us = esp_timer_get_time() + 30000 + (int64_t)((fuzz_random >> 8) % 250) * 1000;
+}
+
+// The panel is upright, 480x800, and turned by 270 degrees in the badge.
+static void save_panel(const char* name)
+{
+#ifndef POP_HOST
+    esp_lcd_panel_handle_t panel;
+    void*                  fb[2];
+    if (bsp_display_get_panel(&panel) != ESP_OK ||
+        esp_lcd_dpi_panel_get_frame_buffer(panel, 2, &fb[0], &fb[1]) != ESP_OK) {
+        ESP_LOGE(TAG, "No panel buffers");
+        return;
+    }
+    enum { W = 480, H = 800 };
+    // The PPA wrote it: the cache may hold older pixels.
+    esp_cache_msync(fb[0], W * H * 2, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+    SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, H, W, 16, SDL_PIXELFORMAT_RGB565);
+    if (s == NULL) {
+        return;
+    }
+    const Uint16* from = fb[0];
+    for (int y = 0; y < W; y++) {
+        Uint16* line = (Uint16*)((Uint8*)s->pixels + y * s->pitch);
+        for (int x = 0; x < H; x++) {
+            line[x] = from[x * W + (W - 1 - y)];
+        }
+    }
+    char file[96];
+    snprintf(file, sizeof(file), POP_GAME_DIR "/panel_%s.png", name);
+    ESP_LOGI(TAG, "%s: %s", file, IMG_SavePNG(s, file) == 0 ? "saved" : SDL_GetError());
+    SDL_FreeSurface(s);
+#endif
+}
 
 bool pop_autorun_ran(void)
 {
@@ -125,6 +192,10 @@ void pop_autorun_poll(void)
         pop_events_inject_key(key_to_release, false);
         key_to_release = 0;
     }
+    if (fuzz_until_us != 0) {
+        fuzz_step();
+        return;
+    }
     char* line = take_line();
     if (line == NULL) {
         ESP_LOGI(TAG, "Script done");
@@ -142,6 +213,10 @@ void pop_autorun_poll(void)
         pop_events_inject_key(key_by_name(line + 5), true);
     } else if (strncmp(line, "up ", 3) == 0) {
         pop_events_inject_key(key_by_name(line + 3), false);
+    } else if (sscanf(line, "fuzz %d %u", &ms, (unsigned*)&fuzz_random) == 2) {
+        fuzz_until_us = esp_timer_get_time() + (int64_t)ms * 1000;
+    } else if (strncmp(line, "panel ", 6) == 0) {
+        save_panel(line + 6);
     } else if (strcmp(line, "mem") == 0) {
         ESP_LOGI(TAG, "internal %u free, PSRAM %u free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));

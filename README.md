@@ -9,7 +9,8 @@ app store.
 
 The app has no game data. You need your own copy of the DOS game.
 
-Version 0.1.0. Tested on a Tanmatsu with the data of version 1.4: played by hand
+Version 0.1.1; [CHANGELOG.md](CHANGELOG.md) has what is new. It was checked on a
+Tanmatsu by script, not by hand. 0.1.0 was played by hand, with the data of version 1.4,
 with the badge's keyboard and with a USB game controller, with quicksave,
 quickload and the way out through the menu. In runs with scripted key presses
 all 14 levels start and run at the game's own 12 pictures a second. Not tested
@@ -31,7 +32,8 @@ Copy all `.DAT` files of the DOS version (1.0 to 1.4) to the folder
                                                   /pop/data/VPALACE.DAT
 ```
 
-Saved games, the hall of fame, the settings and replays go to `/pop`.
+Saved games, the hall of fame, the settings and replays go to `/pop`. After a
+crash the next start writes a report to `/pop/crash.txt`.
 
 ## Controls
 
@@ -51,7 +53,7 @@ Saved games, the hall of fame, the settings and replays go to `/pop`.
 | Fn + F6 (F12) | screenshot to `/pop/screenshots` |
 | Ctrl + Tab | start or stop the recording of a replay (`/pop/replays`) |
 | Tab | in the title screens: play the replays; during a replay: the next one |
-| Volume keys | speaker volume |
+| Volume keys | volume; the game starts at the launcher's |
 | Power button | leave the game |
 
 A USB game controller on the USB-A port works too, and a USB keyboard should. On a

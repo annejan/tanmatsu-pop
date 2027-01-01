@@ -50,10 +50,14 @@ jobs:
           # The release build: no log, crash report or other debugging aids.
           make build DEVICE=${{ matrix.device }} RELEASE=1 IDF_PATH="$IDF_PATH" IDF_SOURCE="$IDF_PATH/export.sh"
           cp build/${{ matrix.device }}-release/application.bin pop-${{ matrix.device }}.bin
+          # Only this file can read the addresses in a crash.txt of this binary.
+          cp build/${{ matrix.device }}-release/application.elf pop-${{ matrix.device }}.elf
       - uses: actions/upload-artifact@v7
         with:
           name: pop-${{ matrix.device }}
-          path: pop-${{ matrix.device }}.bin
+          path: |
+            pop-${{ matrix.device }}.bin
+            pop-${{ matrix.device }}.elf
 
   # A tag like v0.1.0 makes a GitHub release with the binary attached.
   release:
@@ -73,4 +77,4 @@ jobs:
         run: |
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" --generate-notes
-          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber pop-*.bin
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber pop-*.bin pop-*.elf

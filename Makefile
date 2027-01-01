@@ -13,7 +13,7 @@ DEVICE ?= tanmatsu
 # Application metadata
 APP_SLUG ?= com.annejan.pop
 APP_TITLE ?= Prince of Persia
-APP_REVISION ?= 1
+APP_REVISION ?= 2
 APP_DIR ?= /int/apps/$(APP_SLUG)
 
 # Build parameters
@@ -67,6 +67,7 @@ check-sdk:
 .PHONY: build
 build: check-sdk
 	source "$(IDF_SOURCE)" >/dev/null && idf.py $(IDF_PARAMS) build
+	python3 -I tools/check-stall-detector.py $(BUILD)/application.elf
 
 .PHONY: reconfigure
 reconfigure: check-sdk

@@ -83,6 +83,12 @@
    the menu all work.
    Pull request: Nicolai-Electronics/app-repository #357, merged on 2026-12-24.
 
+7. (2027-01-01, v0.1.1) Update without new features: port kit v0.4.2, FatFs's
+   sector buffers in PSRAM (SD error 0x106), the launcher's volume at the start,
+   the stall detector and crash.txt in the release build. Checked by script.
+   `cardtest` in a script fills the internal RAM and then uses the card. A run by
+   script has its saved games in /pop/test-save.
+
 Rule from the human (2026-12-24): an app that has a copy in /sd/apps may be
 removed from AppFS. Compare the two first (appfs_verify), and tell its session.
 

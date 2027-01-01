@@ -49,6 +49,7 @@ uint16_t*tpk_display_alloc_buffer(size_t w,size_t h){return malloc(w*h*2);}
 esp_err_t tpk_display_present_async_sized(const uint16_t*p,size_t w,size_t h,size_t s){pic=p;if(w!=pw||h!=ph)fprintf(stderr,"[%lld] H picture %zux%zu aspect %.2f\n",h_ms(),w,h,asp);pw=w;ph=h;npic++;now_us+=5000;return 0;}
 bool tpk_display_picture_busy(const uint16_t*p){return 0;} void tpk_display_present_wait(void){} bool tpk_display_present_wait_ms(uint32_t m){return 1;}
 static void shot(const char*n){char f[300];snprintf(f,300,"%s/%s.ppm",getenv("OUT")?getenv("OUT"):"/out",n);FILE*o=fopen(f,"wb");if(!o||!pic)return;fprintf(o,"P6 %zu %zu 255\n",pw,ph);for(size_t i=0;i<pw*ph;i++){int c=pic[i];unsigned char r[3]={(c>>11)<<3,((c>>5)&63)<<2,(c&31)<<3};fwrite(r,1,3,o);}fclose(o);}
+void host_shot(const char*n){shot(n);}
 void pop_tanmatsu_leave(void){pop_events_push_quit();}
 void pop_tanmatsu_quit(void){tpk_audio_stop();fprintf(stderr,"H quit pics %u\n",npic);exit(0);}
 // script
@@ -88,7 +89,7 @@ void vTaskDelay(TickType_t t){now_us+=t*1000LL;audio_run();step();}
 extern int sdlpop_main(int,char**);extern uint32_t exe_crc,random_seed;extern uint16_t seed_was_init;
 #undef main
 int main(int c,char**v){setvbuf(stderr,0,_IOLBF,1<<16);static char*argv[12]={POP_GAME_DIR "/prince"};int n=1;for(int i=1;i<c&&n<11;i++)argv[n++]=v[i];
- setenv("SDLPOP_SAVE_PATH",POP_GAME_DIR,1);setenv("HOME",POP_GAME_DIR,1);exe_crc=0x504F5031;random_seed=getenv("SEED")?atoi(getenv("SEED")):1;seed_was_init=1;
+ setenv("SDLPOP_SAVE_PATH",POP_GAME_DIR,1);if(getenv("AUTORUN"))setenv("SDLPOP_SAVE_PATH",POP_GAME_DIR "/test-save",1);setenv("HOME",POP_GAME_DIR,1);exe_crc=0x504F5031;random_seed=getenv("SEED")?atoi(getenv("SEED")):1;seed_was_init=1;
  extern bool pop_autorun_load(void);extern int pop_autorun_args(const char**,int);if(getenv("AUTORUN")){pop_autorun_load();n+=pop_autorun_args((const char**)argv+1,8);fprintf(stderr,"H argc %d\n",n);}
  pop_music_prepare(44100);int r=sdlpop_main(n,argv);fprintf(stderr,"H main returned %d\n",r);return r;}
 #include <stdarg.h>

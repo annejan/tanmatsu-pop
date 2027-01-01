@@ -71,6 +71,12 @@ static void game_task(void* arg)
     // Without these the engine makes its path for saved games from a buffer it
     // never filled (seg000.c, get_writable_file_path()).
     setenv("SDLPOP_SAVE_PATH", POP_GAME_DIR, 1);
+#ifndef POP_RELEASE
+    // A test leaves the player's saved games alone.
+    if (pop_autorun_ran()) {
+        setenv("SDLPOP_SAVE_PATH", POP_GAME_DIR "/test-save", 1);
+    }
+#endif
     setenv("HOME", POP_GAME_DIR, 1);
     exe_crc       = SETTINGS_VERSION;
     random_seed   = esp_random();

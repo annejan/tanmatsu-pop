@@ -10,7 +10,9 @@
 //   key NAME        press and release a key for 100 ms ("Return", "A")
 //   down NAME       press a key and hold it ("Left Shift", "Right")
 //   up NAME         let it go
-//   mem             log the free memory
+//   mem             log the free memory and the volume
+//   cardtest        write and read a file with the internal RAM full
+//                   (cardtest.c); the log has the result
 //   fuzz MS SEED    press and hold random game keys for MS milliseconds
 //   panel NAME      save what the panel shows as panel_NAME.png in the game's
 //                   folder: upright as on the badge, after the PPA's scaling
@@ -43,11 +45,13 @@ void pop_autorun_poll(void)
 #include "bsp/display.h"
 #include "esp_cache.h"
 #include "esp_lcd_mipi_dsi.h"
+#include "cardtest.h"
 #include "tpk_display.h"
 #endif
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "tpk_audio.h"
 
 static const char TAG[] = "pop-autorun";
 
@@ -89,7 +93,10 @@ static void fuzz_step(void)
 // The panel is upright, 480x800, and turned by 270 degrees in the badge.
 static void save_panel(const char* name)
 {
-#ifndef POP_HOST
+#ifdef POP_HOST
+    extern void host_shot(const char* name);
+    host_shot(name);
+#else
     esp_lcd_panel_handle_t panel;
     void*                  fb[2];
     if (bsp_display_get_panel(&panel) != ESP_OK ||
@@ -224,8 +231,12 @@ void pop_autorun_poll(void)
     } else if (strncmp(line, "panel ", 6) == 0) {
         save_panel(line + 6);
     } else if (strcmp(line, "mem") == 0) {
-        ESP_LOGI(TAG, "internal %u free, PSRAM %u free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+        ESP_LOGI(TAG, "internal %u free, PSRAM %u free, volume %d", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), tpk_audio_get_volume());
+    } else if (strcmp(line, "cardtest") == 0) {
+#ifndef POP_HOST
+        cardtest_run(POP_GAME_DIR);
+#endif
     } else if (strcmp(line, "quit") == 0) {
         next_line = NULL;
         pop_tanmatsu_leave();

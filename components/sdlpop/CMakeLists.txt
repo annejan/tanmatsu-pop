@@ -269,6 +269,7 @@ foreach(f SDL_error SDL_hints SDL_list SDL_log atomic/SDL_atomic atomic/SDL_spin
 endforeach()
 
 set(port_srcs
+    port/cardtest.c
     port/opl3_dbopl.c
     port/pop_autorun.c
     port/pop_files.c

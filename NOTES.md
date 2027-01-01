@@ -88,6 +88,12 @@
    the stall detector and crash.txt in the release build. Checked by script.
    `cardtest` in a script fills the internal RAM and then uses the card. A run by
    script has its saved games in /pop/test-save.
+   On the badge (087b4e4, test build): all eleven pictures as on the PC; in the first
+   screen `malloc(512)` gave 0x30100240, in the SPM, and the card test passed, 3 of 3;
+   in the level it says SHOWS NOTHING, because the SPM was taken. Internal RAM 64,747
+   bytes free at the least, no 0x106, no crash.txt. The release build, 45 s after
+   its start: 43 pictures a second, volume 0, the launcher's that night.
+
 
 Rule from the human (2026-12-24): an app that has a copy in /sd/apps may be
 removed from AppFS. Compare the two first (appfs_verify), and tell its session.
